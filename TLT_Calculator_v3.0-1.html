@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TLT 退休現金流實驗室 v3.0</title>
+    <meta name="description" content="TLT 長期投資模擬器 - 累積期與提領期兩階段規劃">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        :root{--bg-dark:#0f172a;--bg-card:rgba(30,41,59,0.8);--border-color:rgba(148,163,184,0.2);--amber-400:#fbbf24;--amber-500:#f59e0b;--emerald-400:#34d399;--emerald-500:#10b981;--sky-400:#38bdf8;--purple-400:#c084fc;--red-400:#f87171;--text-primary:#fff;--text-secondary:#94a3b8;--text-muted:#64748b}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;background:linear-gradient(135deg,#0f172a 0%,#1e293b 50%,#0f172a 100%);color:var(--text-primary);min-height:100vh;padding:12px;padding-bottom:100px}
+        .container{max-width:800px;margin:0 auto}
+        
+        /* Header */
+        header{text-align:center;margin-bottom:20px}
+        .badge{display:inline-flex;align-items:center;gap:6px;padding:5px 14px;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);border-radius:50px;color:var(--emerald-400);font-size:12px;margin-bottom:10px}
+        .badge::before{content:'';width:6px;height:6px;background:var(--emerald-400);border-radius:50%;animation:pulse 2s infinite}
+        @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+        h1{font-size:1.4rem;background:linear-gradient(90deg,#a7f3d0,#34d399,#a7f3d0);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:6px}
+        .subtitle{color:var(--text-secondary);font-size:13px}
+        
+        /* Phase Tabs */
+        .phase-tabs{display:flex;gap:4px;margin-bottom:16px;background:rgba(30,41,59,0.5);padding:4px;border-radius:12px}
+        .phase-tab{flex:1;padding:10px 8px;border:none;border-radius:10px;font-size:12px;font-weight:500;cursor:pointer;transition:all 0.2s;background:transparent;color:var(--text-secondary)}
+        .phase-tab.active{background:var(--emerald-500);color:#0f172a}
+        .phase-tab:not(.active):hover{background:rgba(51,65,85,0.5);color:#fff}
+        .phase-tab span{display:block;font-size:10px;opacity:0.8;margin-top:2px}
+        
+        /* Cards */
+        .card{background:var(--bg-card);border:1px solid var(--border-color);border-radius:14px;padding:16px;margin-bottom:16px;backdrop-filter:blur(10px)}
+        .card-title{font-size:14px;color:var(--amber-400);margin-bottom:14px;display:flex;align-items:center;gap:6px}
+        .card.accumulation{border-color:rgba(56,189,248,0.3)}
+        .card.distribution{border-color:rgba(251,191,36,0.3)}
+        .card.summary-card{border-color:rgba(16,185,129,0.3);background:linear-gradient(135deg,rgba(16,185,129,0.1),rgba(30,41,59,0.8))}
+        
+        /* Form Elements */
+        .form-group{margin-bottom:12px}
+        .form-label{display:block;font-size:12px;color:var(--text-secondary);margin-bottom:4px}
+        .form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+        .form-row.triple{grid-template-columns:1fr 1fr 1fr}
+        .input-wrapper{position:relative}
+        .form-input{width:100%;padding:10px 12px;padding-right:45px;background:rgba(30,41,59,0.6);border:1px solid var(--border-color);border-radius:8px;color:#fff;font-size:15px;transition:all 0.2s}
+        .form-input:focus{outline:none;border-color:var(--emerald-400);box-shadow:0 0 0 3px rgba(52,211,153,0.1)}
+        .form-input.error{border-color:var(--red-400)}
+        .input-suffix{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:12px}
+        .form-help{font-size:10px;color:var(--text-muted);margin-top:3px}
+        
+        /* Strategy Select */
+        .strategy-select{display:flex;gap:6px;margin-top:8px}
+        .strategy-btn{flex:1;padding:10px 8px;border:1px solid var(--border-color);border-radius:8px;background:rgba(30,41,59,0.4);color:var(--text-secondary);font-size:11px;cursor:pointer;transition:all 0.2s;text-align:center}
+        .strategy-btn.active{border-color:var(--amber-400);background:rgba(251,191,36,0.15);color:var(--amber-400)}
+        .strategy-btn:not(.active):hover{border-color:var(--text-muted)}
+        .strategy-btn strong{display:block;font-size:13px;margin-bottom:2px}
+        
+        /* Divider */
+        .divider{height:1px;background:linear-gradient(90deg,transparent,var(--border-color),transparent);margin:14px 0}
+        
+        /* Toggle */
+        .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0}
+        .toggle-label{font-size:12px;color:var(--text-secondary)}
+        .toggle-switch{position:relative;width:44px;height:24px}
+        .toggle-switch input{opacity:0;width:0;height:0}
+        .toggle-slider{position:absolute;cursor:pointer;inset:0;background:rgba(51,65,85,0.8);transition:0.3s;border-radius:24px}
+        .toggle-slider:before{position:absolute;content:"";height:18px;width:18px;left:3px;bottom:3px;background:#fff;transition:0.3s;border-radius:50%}
+        .toggle-switch input:checked+.toggle-slider{background:var(--emerald-500)}
+        .toggle-switch input:checked+.toggle-slider:before{transform:translateX(20px)}
+        
+        /* Buttons */
+        .btn-primary{width:100%;padding:14px;background:linear-gradient(135deg,var(--emerald-500),var(--emerald-400));border:none;border-radius:10px;color:#0f172a;font-size:15px;font-weight:600;cursor:pointer;transition:all 0.2s;margin-top:12px}
+        .btn-primary:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(16,185,129,0.3)}
+        .btn-primary:active{transform:translateY(0)}
+        .btn-secondary{padding:10px 16px;background:transparent;border:1px solid var(--border-color);border-radius:8px;color:var(--text-secondary);font-size:12px;cursor:pointer;transition:all 0.2s}
+        .btn-secondary:hover{border-color:var(--text-secondary);color:#fff}
+        
+        /* Summary Grid */
+        .summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+        .summary-item{padding:12px;background:rgba(30,41,59,0.5);border-radius:10px;border:1px solid var(--border-color)}
+        .summary-item.highlight{background:rgba(16,185,129,0.15);border-color:rgba(16,185,129,0.3)}
+        .summary-item.warning{background:rgba(251,191,36,0.15);border-color:rgba(251,191,36,0.3)}
+        .summary-item-label{font-size:11px;color:var(--text-secondary);margin-bottom:4px}
+        .summary-item-value{font-size:1.1rem;font-weight:bold;color:#fff}
+        .summary-item.highlight .summary-item-value{color:var(--emerald-400)}
+        .summary-item.warning .summary-item-value{color:var(--amber-400)}
+        .summary-item-sub{font-size:10px;color:var(--text-muted);margin-top:2px}
+        
+        /* Scenario Card (截圖用) */
+        .scenario-card{background:linear-gradient(135deg,#1e293b,#0f172a);border:2px solid var(--emerald-500);border-radius:16px;padding:20px;margin-bottom:20px}
+        .scenario-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border-color)}
+        .scenario-title{font-size:16px;font-weight:bold;color:var(--emerald-400)}
+        .scenario-version{font-size:11px;color:var(--text-muted)}
+        .scenario-params{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+        .scenario-tag{padding:4px 10px;background:rgba(51,65,85,0.5);border-radius:20px;font-size:11px;color:var(--text-secondary)}
+        .scenario-results{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+        .scenario-result{text-align:center;padding:12px;background:rgba(30,41,59,0.5);border-radius:10px}
+        .scenario-result-label{font-size:10px;color:var(--text-muted);margin-bottom:4px}
+        .scenario-result-value{font-size:1.3rem;font-weight:bold}
+        .scenario-result-value.green{color:var(--emerald-400)}
+        .scenario-result-value.amber{color:var(--amber-400)}
+        .scenario-result-value.sky{color:var(--sky-400)}
+        .scenario-result-value.purple{color:var(--purple-400)}
+        .scenario-footer{margin-top:16px;padding-top:12px;border-top:1px solid var(--border-color);font-size:10px;color:var(--text-muted);text-align:center}
+        
+        /* Phase Content */
+        .phase-content{display:none}
+        .phase-content.active{display:block}
+        
+        /* Chart */
+        .chart-container{margin-bottom:20px}
+        .chart-title{font-size:12px;color:var(--text-secondary);margin-bottom:10px}
+        .chart-wrapper{height:220px;position:relative}
+        
+        /* Timeline */
+        .timeline{display:flex;align-items:center;gap:4px;margin:16px 0;padding:12px;background:rgba(30,41,59,0.4);border-radius:10px}
+        .timeline-phase{flex:1;text-align:center;padding:8px 4px;border-radius:6px;font-size:11px}
+        .timeline-phase.accumulation{background:rgba(56,189,248,0.2);color:var(--sky-400)}
+        .timeline-phase.distribution{background:rgba(251,191,36,0.2);color:var(--amber-400)}
+        .timeline-arrow{color:var(--text-muted);font-size:16px}
+        .timeline-years{font-weight:bold;font-size:14px}
+        
+        /* Cash Flow Table */
+        .cashflow-table{width:100%;border-collapse:collapse;font-size:11px}
+        .cashflow-table th{text-align:left;padding:8px;color:var(--text-secondary);border-bottom:1px solid var(--border-color);font-weight:500}
+        .cashflow-table th:not(:first-child){text-align:right}
+        .cashflow-table td{padding:8px;border-bottom:1px solid rgba(30,41,59,0.5)}
+        .cashflow-table td:not(:first-child){text-align:right}
+        .cashflow-table tr:hover{background:rgba(30,41,59,0.3)}
+        .cashflow-table .phase-row{background:rgba(51,65,85,0.3);font-weight:500}
+        .cashflow-table .phase-row td{color:var(--amber-400)}
+        .text-green{color:var(--emerald-400)}
+        .text-amber{color:var(--amber-400)}
+        .text-sky{color:var(--sky-400)}
+        .text-red{color:var(--red-400)}
+        .text-muted{color:var(--text-muted)}
+        
+        /* Action Buttons */
+        .action-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+        .action-buttons .btn-secondary{flex:1;min-width:100px;text-align:center}
+        
+        /* Toast */
+        .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(100px);background:rgba(30,41,59,0.95);border:1px solid var(--emerald-400);border-radius:10px;padding:12px 20px;color:#fff;font-size:13px;z-index:1000;opacity:0;transition:all 0.3s;backdrop-filter:blur(10px)}
+        .toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+        .toast.error{border-color:var(--red-400)}
+        
+        /* Tabs (Sub) */
+        .sub-tabs{display:flex;gap:4px;margin-bottom:14px}
+        .sub-tab{padding:8px 14px;border:none;border-radius:8px;font-size:12px;cursor:pointer;background:transparent;color:var(--text-secondary);transition:all 0.2s}
+        .sub-tab.active{background:rgba(251,191,36,0.2);color:var(--amber-400)}
+        .sub-tab:not(.active):hover{color:#fff}
+        .sub-content{display:none}
+        .sub-content.active{display:block}
+        
+        /* Info Box */
+        .info-box{background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.3);border-radius:10px;padding:12px;margin-top:16px;font-size:11px;color:var(--text-secondary);line-height:1.5}
+        .info-box strong{color:var(--sky-400)}
+        
+        /* Responsive */
+        @media(min-width:640px){
+            h1{font-size:1.8rem}
+            .summary-grid{grid-template-columns:repeat(4,1fr)}
+            .scenario-results{grid-template-columns:repeat(4,1fr)}
+        }
+        
+        /* Table Container */
+        .table-container{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -16px;padding:0 16px}
+        
+        /* Tooltip */
+        .tooltip{position:relative;display:inline-block;cursor:help}
+        .tooltip::after{content:attr(data-tip);position:absolute;bottom:125%;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.95);color:var(--text-secondary);padding:8px 12px;border-radius:6px;font-size:10px;white-space:nowrap;opacity:0;visibility:hidden;transition:all 0.2s;border:1px solid var(--border-color);z-index:100}
+        .tooltip:hover::after{opacity:1;visibility:visible}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="badge">退休現金流實驗室 v3.0</div>
+            <h1>TLT 兩階段投資規劃</h1>
+            <p class="subtitle">累積期 DRIP → 提領期領息</p>
+        </header>
+        
+        <!-- Phase Tabs -->
+        <div class="phase-tabs">
+            <button class="phase-tab active" onclick="switchPhase('accumulation')">
+                📈 累積階段
+                <span>定期定額 + DRIP</span>
+            </button>
+            <button class="phase-tab" onclick="switchPhase('distribution')">
+                💰 提領階段
+                <span>退休領息</span>
+            </button>
+            <button class="phase-tab" onclick="switchPhase('results')">
+                📊 結果分析
+                <span>圖表 & 明細</span>
+            </button>
+        </div>
+        
+        <!-- Phase 1: Accumulation -->
+        <div class="phase-content active" id="phase-accumulation">
+            <div class="card accumulation">
+                <h2 class="card-title">📈 累積階段參數</h2>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">累積年數</label>
+                        <div class="input-wrapper">
+                            <input type="number" class="form-input" id="accYears" value="20" min="1" max="50">
+                            <span class="input-suffix">年</span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">每月投入</label>
+                        <div class="input-wrapper">
+                            <input type="number" class="form-input" id="accMonthly" value="400" min="0" step="50">
+                            <span class="input-suffix">USD</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">起始持股</label>
+                        <div class="input-wrapper">
+                            <input type="number" class="form-input" id="initialShares" value="962" min="0">
+                            <span class="input-suffix">股</span>
+                        </div>
+                        <p class="form-help">可輸入 0（從零開始）</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">起始股價</label>
+                        <div class="input-wrapper">
+                            <input type="number" class="form-input" id="initialPrice" value="88.96" min="0.01" step="0.01">
+                            <span class="input-suffix">USD</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="toggle-row">
+                    <span class="toggle-label">股息再投入 (DRIP)</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="accDrip" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2 class="card-title">⚙️ 共用假設</h2>
+                
+                <div class="form-row triple">
+                    <div class="form-group">
+                        <label class="form-label">年化配息率</label>
+                        <div class="input-wrapper">
+                            <input type="number" class="form-input" id="dividendYield" value="4.0" min="0" max="20" step="0.1">
+                            <span class="input-suffix">%</span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">價格成長</label>
+                        <div class="input-wrapper">
+                            <input type="number" class="form-input" id="priceGrowth" value="2.0" min="-10" max="20" step="0.1">
+                            <span class="input-suffix">%</span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">通膨率</label>
+                        <div class="input-wrapper">
+                            <input type="number" class="form-input" id="inflationRate" value="2.5" min="0" max="10" step="0.1">
+                            <span class="input-suffix">%</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">配息稅率</label>
+                        <div class="input-wrapper">
+                            <input type="number" class="form-input" id="taxRate" value="0" min="0" max="50">
+                            <span class="input-suffix">%</span>
+                        </div>
+                        <p class="form-help">TLT QII = 0%</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">匯率</label>
+                        <div class="input-wrapper">
+                            <input type="number" class="form-input" id="exchangeRate" value="32.5" min="20" max="40" step="0.1">
+                            <span class="input-suffix">TWD</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <button class="btn-primary" onclick="switchPhase('distribution')">
+                下一步：設定提領階段 →
+            </button>
+        </div>
+        
+        <!-- Phase 2: Distribution -->
+        <div class="phase-content" id="phase-distribution">
+            <div class="card distribution">
+                <h2 class="card-title">💰 提領階段參數</h2>
+                
+                <div class="form-group">
+                    <label class="form-label">提領年數</label>
+                    <div class="input-wrapper">
+                        <input type="number" class="form-input" id="distYears" value="30" min="1" max="50">
+                        <span class="input-suffix">年</span>
+                    </div>
+                    <p class="form-help">例：60歲退休到90歲 = 30年</p>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">提領策略</label>
+                    <div class="strategy-select">
+                        <button class="strategy-btn active" data-strategy="dividend" onclick="selectStrategy('dividend')">
+                            <strong>📥 只領股息</strong>
+                            本金不動
+                        </button>
+                        <button class="strategy-btn" data-strategy="fixed" onclick="selectStrategy('fixed')">
+                            <strong>💵 固定金額</strong>
+                            每月領 $X
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="form-group" id="fixedAmountGroup" style="display:none">
+                    <label class="form-label">每月提領金額</label>
+                    <div class="input-wrapper">
+                        <input type="number" class="form-input" id="fixedWithdrawal" value="2000" min="0" step="100">
+                        <span class="input-suffix">USD</span>
+                    </div>
+                    <p class="form-help">超過股息部分會賣股</p>
+                </div>
+                
+                <div class="toggle-row">
+                    <span class="toggle-label">繼續股息再投入 (DRIP)</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="distDrip">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+            </div>
+            
+            <!-- Timeline Preview -->
+            <div class="timeline">
+                <div class="timeline-phase accumulation">
+                    <div class="timeline-years" id="timelineAcc">20年</div>
+                    累積期
+                </div>
+                <div class="timeline-arrow">→</div>
+                <div class="timeline-phase distribution">
+                    <div class="timeline-years" id="timelineDist">30年</div>
+                    提領期
+                </div>
+            </div>
+            
+            <button class="btn-primary" onclick="calculate()">
+                🚀 開始計算
+            </button>
+            
+            <button class="btn-secondary" style="width:100%;margin-top:10px" onclick="switchPhase('accumulation')">
+                ← 返回修改累積階段
+            </button>
+        </div>
+        
+        <!-- Phase 3: Results -->
+        <div class="phase-content" id="phase-results">
+            <!-- Scenario Card (截圖用) -->
+            <div class="scenario-card" id="scenarioCard">
+                <div class="scenario-header">
+                    <span class="scenario-title">📊 投資情境摘要</span>
+                    <span class="scenario-version">TLT v3.0</span>
+                </div>
+                
+                <div class="scenario-params" id="scenarioParams">
+                    <span class="scenario-tag">累積 20年</span>
+                    <span class="scenario-tag">提領 30年</span>
+                    <span class="scenario-tag">配息 4%</span>
+                    <span class="scenario-tag">成長 2%</span>
+                    <span class="scenario-tag">只領股息</span>
+                </div>
+                
+                <div class="scenario-results">
+                    <div class="scenario-result">
+                        <div class="scenario-result-label">退休時資產</div>
+                        <div class="scenario-result-value green" id="retireAsset">-</div>
+                    </div>
+                    <div class="scenario-result">
+                        <div class="scenario-result-label">月均現金流</div>
+                        <div class="scenario-result-value amber" id="monthlyIncome">-</div>
+                    </div>
+                    <div class="scenario-result">
+                        <div class="scenario-result-label">最終資產</div>
+                        <div class="scenario-result-value sky" id="finalAsset">-</div>
+                    </div>
+                    <div class="scenario-result">
+                        <div class="scenario-result-label">IRR</div>
+                        <div class="scenario-result-value purple" id="totalIRR">-</div>
+                    </div>
+                </div>
+                
+                <div class="scenario-footer" id="scenarioFooter">
+                    總投入 $XXX,XXX → 總提領 $XXX,XXX + 遺產 $XXX,XXX
+                </div>
+            </div>
+            
+            <!-- Sub Tabs -->
+            <div class="sub-tabs">
+                <button class="sub-tab active" onclick="switchSubTab('overview')">總覽</button>
+                <button class="sub-tab" onclick="switchSubTab('charts')">圖表</button>
+                <button class="sub-tab" onclick="switchSubTab('table')">明細</button>
+            </div>
+            
+            <!-- Overview -->
+            <div class="sub-content active" id="sub-overview">
+                <div class="summary-grid">
+                    <div class="summary-item highlight">
+                        <div class="summary-item-label">總投入成本</div>
+                        <div class="summary-item-value" id="totalInvested">-</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-item-label">累積期終值</div>
+                        <div class="summary-item-value" id="accEndValue">-</div>
+                    </div>
+                    <div class="summary-item warning">
+                        <div class="summary-item-label">總提領金額</div>
+                        <div class="summary-item-value" id="totalWithdrawn">-</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-item-label">最終遺產</div>
+                        <div class="summary-item-value" id="finalEstate">-</div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <h3 class="card-title">💎 實質購買力（通膨調整）</h3>
+                    <div class="summary-grid">
+                        <div class="summary-item">
+                            <div class="summary-item-label">退休時（名目）</div>
+                            <div class="summary-item-value" id="retireNominal">-</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="summary-item-label">退休時（實質）</div>
+                            <div class="summary-item-value" id="retireReal">-</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="summary-item-label">月現金流（名目）</div>
+                            <div class="summary-item-value" id="incomeNominal">-</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="summary-item-label">月現金流（實質）</div>
+                            <div class="summary-item-value" id="incomeReal">-</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="info-box">
+                    <strong>📌 解讀說明：</strong><br>
+                    • <strong>IRR</strong>：考慮所有現金流時間價值的真正年化報酬率<br>
+                    • <strong>實質購買力</strong>：以今日幣值計算，反映通膨侵蝕<br>
+                    • <strong>只領股息</strong>：本金持續成長，可留遺產<br>
+                    • <strong>固定提領</strong>：股息不夠時會賣股，可能耗盡
+                </div>
+            </div>
+            
+            <!-- Charts -->
+            <div class="sub-content" id="sub-charts">
+                <div class="chart-container">
+                    <h3 class="chart-title">📈 資產軌跡（累積 → 提領）</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="assetChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="chart-container">
+                    <h3 class="chart-title">💵 年度現金流</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="cashflowChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="chart-container">
+                    <h3 class="chart-title">📊 持股數變化</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="sharesChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Table -->
+            <div class="sub-content" id="sub-table">
+                <div class="table-container">
+                    <table class="cashflow-table" id="resultTable">
+                        <thead>
+                            <tr>
+                                <th>年</th>
+                                <th>階段</th>
+                                <th>持股</th>
+                                <th>資產</th>
+                                <th>現金流</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- Action Buttons -->
+            <div class="action-buttons">
+                <button class="btn-secondary" onclick="copyScenario()">📋 複製摘要</button>
+                <button class="btn-secondary" onclick="exportCSV()">📥 匯出 CSV</button>
+                <button class="btn-secondary" onclick="shareURL()">🔗 分享連結</button>
+            </div>
+            
+            <button class="btn-secondary" style="width:100%;margin-top:12px" onclick="switchPhase('accumulation')">
+                ← 修改參數重新計算
+            </button>
+        </div>
+    </div>
+    
+    <div class="toast" id="toast"></div>
+    
+    <script>
+    // ==================== GLOBAL STATE ====================
+    let results = null;
+    let charts = {};
+    
+    // ==================== UTILITY FUNCTIONS ====================
+    function formatNumber(n, d = 0) {
+        if (n === null || n === undefined || isNaN(n) || !isFinite(n)) return '-';
+        return new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
+    }
+    
+    function formatCurrency(n, d = 0) {
+        if (n === null || n === undefined || isNaN(n) || !isFinite(n)) return '-';
+        return '$' + formatNumber(n, d);
+    }
+    
+    function formatPercent(n, d = 2) {
+        if (n === null || n === undefined || isNaN(n) || !isFinite(n)) return 'N/A';
+        return n.toFixed(d) + '%';
+    }
+    
+    function showToast(msg, isError = false) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.className = 'toast' + (isError ? ' error' : '');
+        setTimeout(() => toast.classList.add('show'), 10);
+        setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+    
+    // ==================== UI FUNCTIONS ====================
+    function switchPhase(phase) {
+        document.querySelectorAll('.phase-tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.phase-content').forEach(c => c.classList.remove('active'));
+        
+        document.querySelector(`.phase-tab[onclick="switchPhase('${phase}')"]`).classList.add('active');
+        document.getElementById('phase-' + phase).classList.add('active');
+        
+        if (phase === 'distribution') {
+            updateTimeline();
+        }
+        
+        if (phase === 'results' && !results) {
+            calculate();
+        }
+        
+        if (phase === 'results') {
+            setTimeout(() => {
+                Object.values(charts).forEach(c => c && c.resize && c.resize());
+            }, 100);
+        }
+    }
+    
+    function switchSubTab(tab) {
+        document.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.sub-content').forEach(c => c.classList.remove('active'));
+        
+        document.querySelector(`.sub-tab[onclick="switchSubTab('${tab}')"]`).classList.add('active');
+        document.getElementById('sub-' + tab).classList.add('active');
+        
+        if (tab === 'charts') {
+            setTimeout(() => {
+                Object.values(charts).forEach(c => c && c.resize && c.resize());
+            }, 100);
+        }
+    }
+    
+    function selectStrategy(strategy) {
+        document.querySelectorAll('.strategy-btn').forEach(b => b.classList.remove('active'));
+        document.querySelector(`.strategy-btn[data-strategy="${strategy}"]`).classList.add('active');
+        
+        document.getElementById('fixedAmountGroup').style.display = 
+            strategy === 'fixed' ? 'block' : 'none';
+    }
+    
+    function updateTimeline() {
+        const accYears = parseInt(document.getElementById('accYears').value) || 20;
+        const distYears = parseInt(document.getElementById('distYears').value) || 30;
+        document.getElementById('timelineAcc').textContent = accYears + '年';
+        document.getElementById('timelineDist').textContent = distYears + '年';
+    }
+    
+    // ==================== CORE CALCULATION ====================
+    function calculateIRR(cashFlows) {
+        if (!cashFlows || cashFlows.length < 2) return null;
+        try {
+            let rate = 0.05 / 12;
+            for (let i = 0; i < 100; i++) {
+                let npv = 0, dnpv = 0;
+                for (let j = 0; j < cashFlows.length; j++) {
+                    const factor = Math.pow(1 + rate, j);
+                    if (!isFinite(factor) || factor === 0) return null;
+                    npv += cashFlows[j] / factor;
+                    dnpv -= j * cashFlows[j] / (factor * (1 + rate));
+                }
+                if (Math.abs(dnpv) < 1e-10) break;
+                const newRate = rate - npv / dnpv;
+                if (Math.abs(newRate - rate) < 1e-10) { rate = newRate; break; }
+                if (newRate < -0.99 || newRate > 10) return null;
+                rate = newRate;
+            }
+            const annualRate = (Math.pow(1 + rate, 12) - 1) * 100;
+            return isFinite(annualRate) ? annualRate : null;
+        } catch (e) { return null; }
+    }
+    
+    function calculate() {
+        // Get params
+        const params = {
+            initialShares: Math.max(0, parseInt(document.getElementById('initialShares').value) || 0),
+            initialPrice: Math.max(0.01, parseFloat(document.getElementById('initialPrice').value) || 88.96),
+            accYears: Math.max(1, parseInt(document.getElementById('accYears').value) || 20),
+            accMonthly: Math.max(0, parseFloat(document.getElementById('accMonthly').value) || 0),
+            accDrip: document.getElementById('accDrip').checked,
+            distYears: Math.max(1, parseInt(document.getElementById('distYears').value) || 30),
+            distDrip: document.getElementById('distDrip').checked,
+            strategy: document.querySelector('.strategy-btn.active').dataset.strategy,
+            fixedWithdrawal: Math.max(0, parseFloat(document.getElementById('fixedWithdrawal').value) || 0),
+            dividendYield: Math.max(0, parseFloat(document.getElementById('dividendYield').value) || 4) / 100,
+            priceGrowth: parseFloat(document.getElementById('priceGrowth').value) || 0,
+            inflationRate: Math.max(0, parseFloat(document.getElementById('inflationRate').value) || 2.5) / 100,
+            taxRate: Math.max(0, parseFloat(document.getElementById('taxRate').value) || 0) / 100,
+            exchangeRate: parseFloat(document.getElementById('exchangeRate').value) || 32.5
+        };
+        
+        // Monthly rates
+        const monthlyGrowth = Math.pow(1 + params.priceGrowth / 100, 1/12) - 1;
+        const monthlyDivRate = params.dividendYield / 12;
+        
+        // State
+        let shares = params.initialShares;
+        let price = params.initialPrice;
+        let cash = 0;
+        let totalInvested = params.initialShares * params.initialPrice;
+        let totalDividends = 0;
+        let totalWithdrawn = 0;
+        
+        const yearlyData = [];
+        const cashFlows = [-totalInvested];
+        
+        // ===== ACCUMULATION PHASE =====
+        const accMonths = params.accYears * 12;
+        for (let m = 1; m <= accMonths; m++) {
+            price *= (1 + monthlyGrowth);
+            
+            const grossDiv = shares * price * monthlyDivRate;
+            const netDiv = grossDiv * (1 - params.taxRate);
+            totalDividends += netDiv;
+            
+            cash += params.accMonthly;
+            totalInvested += params.accMonthly;
+            cashFlows.push(-params.accMonthly);
+            
+            if (params.accDrip) {
+                cash += netDiv;
+            }
+            
+            const buyShares = Math.floor(cash / price);
+            shares += buyShares;
+            cash -= buyShares * price;
+            
+            if (m % 12 === 0) {
+                yearlyData.push({
+                    year: m / 12,
+                    phase: '累積',
+                    shares: shares,
+                    price: price,
+                    asset: shares * price + cash,
+                    cashflow: params.accDrip ? 0 : netDiv * 12 / 12, // Average if not DRIP
+                    dividend: netDiv
+                });
+            }
+        }
+        
+        const retireAsset = shares * price + cash;
+        const retireShares = shares;
+        const retirePrice = price;
+        
+        // ===== DISTRIBUTION PHASE =====
+        const distMonths = params.distYears * 12;
+        let yearlyWithdrawal = 0;
+        
+        for (let m = 1; m <= distMonths; m++) {
+            price *= (1 + monthlyGrowth);
+            
+            const grossDiv = shares * price * monthlyDivRate;
+            const netDiv = grossDiv * (1 - params.taxRate);
+            totalDividends += netDiv;
+            
+            let monthCashflow = 0;
+            
+            if (params.strategy === 'dividend') {
+                // Only take dividends
+                monthCashflow = netDiv;
+                totalWithdrawn += netDiv;
+                cashFlows.push(netDiv);
+                
+                if (params.distDrip) {
+                    cash += netDiv;
+                    const buyShares = Math.floor(cash / price);
+                    shares += buyShares;
+                    cash -= buyShares * price;
+                }
+            } else {
+                // Fixed withdrawal
+                const target = params.fixedWithdrawal;
+                cash += netDiv;
+                
+                if (cash >= target) {
+                    cash -= target;
+                    monthCashflow = target;
+                } else {
+                    // Need to sell shares
+                    const needed = target - cash;
+                    const sellShares = Math.ceil(needed / price);
+                    if (sellShares <= shares) {
+                        shares -= sellShares;
+                        cash += sellShares * price;
+                        cash -= target;
+                        monthCashflow = target;
+                    } else {
+                        // Sell all remaining
+                        cash += shares * price;
+                        monthCashflow = cash;
+                        shares = 0;
+                        cash = 0;
+                    }
+                }
+                
+                totalWithdrawn += monthCashflow;
+                cashFlows.push(monthCashflow);
+            }
+            
+            yearlyWithdrawal += monthCashflow;
+            
+            if (m % 12 === 0) {
+                yearlyData.push({
+                    year: params.accYears + m / 12,
+                    phase: '提領',
+                    shares: shares,
+                    price: price,
+                    asset: shares * price + cash,
+                    cashflow: yearlyWithdrawal,
+                    dividend: netDiv
+                });
+                yearlyWithdrawal = 0;
+            }
+        }
+        
+        const finalAsset = shares * price + cash;
+        
+        // Calculate IRR
+        cashFlows[cashFlows.length - 1] += finalAsset;
+        const irr = calculateIRR(cashFlows);
+        
+        // Calculate real values (inflation adjusted)
+        const accInflation = Math.pow(1 + params.inflationRate, params.accYears);
+        const totalInflation = Math.pow(1 + params.inflationRate, params.accYears + params.distYears);
+        
+        // Average monthly income during distribution
+        const avgMonthlyIncome = totalWithdrawn / distMonths;
+        
+        // Store results
+        results = {
+            params,
+            yearlyData,
+            summary: {
+                totalInvested,
+                retireAsset,
+                retireShares,
+                retirePrice,
+                totalWithdrawn,
+                avgMonthlyIncome,
+                finalAsset,
+                irr,
+                retireReal: retireAsset / accInflation,
+                incomeReal: avgMonthlyIncome / accInflation,
+                finalReal: finalAsset / totalInflation
+            }
+        };
+        
+        // Update UI
+        updateResults();
+        switchPhase('results');
+    }
+    
+    function updateResults() {
+        if (!results) return;
+        
+        const { params, summary } = results;
+        
+        // Scenario Card
+        const strategyText = params.strategy === 'dividend' ? '只領股息' : `固定領 $${params.fixedWithdrawal}/月`;
+        document.getElementById('scenarioParams').innerHTML = `
+            <span class="scenario-tag">累積 ${params.accYears}年</span>
+            <span class="scenario-tag">提領 ${params.distYears}年</span>
+            <span class="scenario-tag">配息 ${(params.dividendYield*100).toFixed(1)}%</span>
+            <span class="scenario-tag">成長 ${params.priceGrowth}%</span>
+            <span class="scenario-tag">${strategyText}</span>
+        `;
+        
+        document.getElementById('retireAsset').textContent = formatCurrency(summary.retireAsset);
+        document.getElementById('monthlyIncome').textContent = formatCurrency(summary.avgMonthlyIncome);
+        document.getElementById('finalAsset').textContent = formatCurrency(summary.finalAsset);
+        document.getElementById('totalIRR').textContent = formatPercent(summary.irr);
+        
+        document.getElementById('scenarioFooter').textContent = 
+            `總投入 ${formatCurrency(summary.totalInvested)} → 總提領 ${formatCurrency(summary.totalWithdrawn)} + 遺產 ${formatCurrency(summary.finalAsset)}`;
+        
+        // Summary Grid
+        document.getElementById('totalInvested').textContent = formatCurrency(summary.totalInvested);
+        document.getElementById('accEndValue').textContent = formatCurrency(summary.retireAsset);
+        document.getElementById('totalWithdrawn').textContent = formatCurrency(summary.totalWithdrawn);
+        document.getElementById('finalEstate').textContent = formatCurrency(summary.finalAsset);
+        
+        // Real Values
+        document.getElementById('retireNominal').textContent = formatCurrency(summary.retireAsset);
+        document.getElementById('retireReal').textContent = formatCurrency(summary.retireReal);
+        document.getElementById('incomeNominal').textContent = formatCurrency(summary.avgMonthlyIncome);
+        document.getElementById('incomeReal').textContent = formatCurrency(summary.incomeReal);
+        
+        // Charts
+        updateCharts();
+        
+        // Table
+        updateTable();
+    }
+    
+    function updateCharts() {
+        if (!results) return;
+        
+        const { yearlyData, params } = results;
+        const labels = yearlyData.map(d => d.year + '年');
+        
+        // Destroy existing
+        Object.values(charts).forEach(c => c && c.destroy());
+        
+        const commonOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { labels: { color: '#94a3b8', font: { size: 10 } } },
+                tooltip: {
+                    backgroundColor: 'rgba(15,23,42,0.95)',
+                    titleColor: '#fbbf24',
+                    bodyColor: '#e2e8f0',
+                    borderColor: 'rgba(251,191,36,0.3)',
+                    borderWidth: 1
+                }
+            },
+            scales: {
+                x: { ticks: { color: '#94a3b8', font: { size: 9 } }, grid: { color: 'rgba(51,65,85,0.5)' } },
+                y: { ticks: { color: '#94a3b8', font: { size: 9 } }, grid: { color: 'rgba(51,65,85,0.5)' } }
+            }
+        };
+        
+        // Asset Chart
+        const ctx1 = document.getElementById('assetChart').getContext('2d');
+        const accData = yearlyData.filter(d => d.phase === '累積');
+        const distData = yearlyData.filter(d => d.phase === '提領');
+        
+        charts.asset = new Chart(ctx1, {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [{
+                    label: '總資產',
+                    data: yearlyData.map(d => Math.round(d.asset)),
+                    borderColor: '#10b981',
+                    backgroundColor: 'rgba(16,185,129,0.1)',
+                    fill: true,
+                    tension: 0.3,
+                    segment: {
+                        borderColor: ctx => {
+                            const idx = ctx.p0DataIndex;
+                            return yearlyData[idx].phase === '提領' ? '#f59e0b' : '#10b981';
+                        }
+                    }
+                }]
+            },
+            options: {
+                ...commonOptions,
+                plugins: {
+                    ...commonOptions.plugins,
+                    annotation: {
+                        annotations: {
+                            line1: {
+                                type: 'line',
+                                xMin: params.accYears,
+                                xMax: params.accYears,
+                                borderColor: 'rgba(251,191,36,0.5)',
+                                borderWidth: 2,
+                                borderDash: [5, 5]
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        
+        // Cashflow Chart
+        const ctx2 = document.getElementById('cashflowChart').getContext('2d');
+        charts.cashflow = new Chart(ctx2, {
+            type: 'bar',
+            data: {
+                labels,
+                datasets: [{
+                    label: '年現金流',
+                    data: yearlyData.map(d => Math.round(d.cashflow)),
+                    backgroundColor: yearlyData.map(d => 
+                        d.phase === '累積' ? 'rgba(56,189,248,0.6)' : 'rgba(251,191,36,0.6)'
+                    ),
+                    borderRadius: 4
+                }]
+            },
+            options: commonOptions
+        });
+        
+        // Shares Chart
+        const ctx3 = document.getElementById('sharesChart').getContext('2d');
+        charts.shares = new Chart(ctx3, {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [{
+                    label: '持股數',
+                    data: yearlyData.map(d => d.shares),
+                    borderColor: '#c084fc',
+                    backgroundColor: 'rgba(192,132,252,0.1)',
+                    fill: true,
+                    tension: 0.3
+                }]
+            },
+            options: commonOptions
+        });
+    }
+    
+    function updateTable() {
+        if (!results) return;
+        
+        const tbody = document.querySelector('#resultTable tbody');
+        tbody.innerHTML = '';
+        
+        const { yearlyData, params } = results;
+        
+        // Show key years
+        const keyYears = yearlyData.filter((d, i) => 
+            i === 0 || 
+            i === yearlyData.length - 1 || 
+            d.year === params.accYears ||
+            d.year % 5 === 0
+        );
+        
+        keyYears.forEach(row => {
+            const tr = document.createElement('tr');
+            if (row.year === params.accYears) tr.className = 'phase-row';
+            
+            tr.innerHTML = `
+                <td>${row.year}</td>
+                <td class="${row.phase === '累積' ? 'text-sky' : 'text-amber'}">${row.phase}</td>
+                <td>${formatNumber(row.shares)}</td>
+                <td class="text-green">${formatCurrency(row.asset)}</td>
+                <td class="${row.cashflow > 0 ? 'text-amber' : 'text-muted'}">${formatCurrency(row.cashflow)}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+    
+    // ==================== EXPORT FUNCTIONS ====================
+    function copyScenario() {
+        if (!results) { showToast('請先計算', true); return; }
+        
+        const { params, summary } = results;
+        const text = `
+📊 TLT 投資情境摘要
+━━━━━━━━━━━━━━━━
+📈 累積期：${params.accYears} 年
+💰 提領期：${params.distYears} 年
+📊 配息率：${(params.dividendYield*100).toFixed(1)}%
+📈 價格成長：${params.priceGrowth}%
+📋 策略：${params.strategy === 'dividend' ? '只領股息' : '固定提領 $' + params.fixedWithdrawal + '/月'}
+━━━━━━━━━━━━━━━━
+💎 退休時資產：${formatCurrency(summary.retireAsset)}
+💵 月均現金流：${formatCurrency(summary.avgMonthlyIncome)}
+🏦 最終遺產：${formatCurrency(summary.finalAsset)}
+📈 IRR：${formatPercent(summary.irr)}
+━━━━━━━━━━━━━━━━
+總投入 ${formatCurrency(summary.totalInvested)}
+→ 總提領 ${formatCurrency(summary.totalWithdrawn)} + 遺產 ${formatCurrency(summary.finalAsset)}
+        `.trim();
+        
+        navigator.clipboard.writeText(text)
+            .then(() => showToast('已複製摘要'))
+            .catch(() => showToast('複製失敗', true));
+    }
+    
+    function exportCSV() {
+        if (!results) { showToast('請先計算', true); return; }
+        
+        let csv = '年份,階段,持股數,股價,總資產,現金流\n';
+        results.yearlyData.forEach(row => {
+            csv += `${row.year},${row.phase},${row.shares},${row.price.toFixed(2)},${row.asset.toFixed(0)},${row.cashflow.toFixed(0)}\n`;
+        });
+        
+        const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'TLT_v3_simulation.csv';
+        a.click();
+        showToast('已下載 CSV');
+    }
+    
+    function shareURL() {
+        const params = {
+            is: document.getElementById('initialShares').value,
+            ip: document.getElementById('initialPrice').value,
+            ay: document.getElementById('accYears').value,
+            am: document.getElementById('accMonthly').value,
+            ad: document.getElementById('accDrip').checked ? 1 : 0,
+            dy: document.getElementById('distYears').value,
+            dd: document.getElementById('distDrip').checked ? 1 : 0,
+            st: document.querySelector('.strategy-btn.active').dataset.strategy,
+            fw: document.getElementById('fixedWithdrawal').value,
+            dv: document.getElementById('dividendYield').value,
+            pg: document.getElementById('priceGrowth').value,
+            ir: document.getElementById('inflationRate').value,
+            tx: document.getElementById('taxRate').value,
+            fx: document.getElementById('exchangeRate').value
+        };
+        
+        const url = location.origin + location.pathname + '?' + 
+            Object.entries(params).map(([k,v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+        
+        navigator.clipboard.writeText(url)
+            .then(() => showToast('連結已複製'))
+            .catch(() => {
+                prompt('複製此連結：', url);
+            });
+    }
+    
+    function loadFromURL() {
+        const params = new URLSearchParams(location.search);
+        if (params.size === 0) return;
+        
+        const mapping = {
+            is: 'initialShares',
+            ip: 'initialPrice',
+            ay: 'accYears',
+            am: 'accMonthly',
+            dy: 'distYears',
+            fw: 'fixedWithdrawal',
+            dv: 'dividendYield',
+            pg: 'priceGrowth',
+            ir: 'inflationRate',
+            tx: 'taxRate',
+            fx: 'exchangeRate'
+        };
+        
+        Object.entries(mapping).forEach(([short, full]) => {
+            const val = params.get(short);
+            if (val) {
+                const el = document.getElementById(full);
+                if (el) el.value = val;
+            }
+        });
+        
+        if (params.get('ad') === '0') document.getElementById('accDrip').checked = false;
+        if (params.get('dd') === '1') document.getElementById('distDrip').checked = true;
+        if (params.get('st') === 'fixed') selectStrategy('fixed');
+        
+        showToast('已載入分享的參數');
+    }
+    
+    // ==================== LOCAL STORAGE ====================
+    function saveParams() {
+        const data = {
+            initialShares: document.getElementById('initialShares').value,
+            initialPrice: document.getElementById('initialPrice').value,
+            accYears: document.getElementById('accYears').value,
+            accMonthly: document.getElementById('accMonthly').value,
+            accDrip: document.getElementById('accDrip').checked,
+            distYears: document.getElementById('distYears').value,
+            distDrip: document.getElementById('distDrip').checked,
+            strategy: document.querySelector('.strategy-btn.active').dataset.strategy,
+            fixedWithdrawal: document.getElementById('fixedWithdrawal').value,
+            dividendYield: document.getElementById('dividendYield').value,
+            priceGrowth: document.getElementById('priceGrowth').value,
+            inflationRate: document.getElementById('inflationRate').value,
+            taxRate: document.getElementById('taxRate').value,
+            exchangeRate: document.getElementById('exchangeRate').value
+        };
+        
+        try {
+            localStorage.setItem('tlt_v3', JSON.stringify(data));
+        } catch (e) {}
+    }
+    
+    function loadParams() {
+        try {
+            const saved = localStorage.getItem('tlt_v3');
+            if (!saved) return;
+            
+            const data = JSON.parse(saved);
+            Object.entries(data).forEach(([key, val]) => {
+                const el = document.getElementById(key);
+                if (el) {
+                    if (el.type === 'checkbox') el.checked = val;
+                    else el.value = val;
+                }
+            });
+            
+            if (data.strategy) selectStrategy(data.strategy);
+        } catch (e) {}
+    }
+    
+    // ==================== EVENT LISTENERS ====================
+    document.querySelectorAll('.form-input').forEach(input => {
+        input.addEventListener('input', () => {
+            saveParams();
+            updateTimeline();
+        });
+    });
+    
+    document.querySelectorAll('.toggle-switch input').forEach(toggle => {
+        toggle.addEventListener('change', saveParams);
+    });
+    
+    // ==================== INIT ====================
+    document.addEventListener('DOMContentLoaded', () => {
+        // Check URL params first
+        if (location.search) {
+            loadFromURL();
+        } else {
+            loadParams();
+        }
+        updateTimeline();
+    });
+    </script>
+</body>
+</html>
